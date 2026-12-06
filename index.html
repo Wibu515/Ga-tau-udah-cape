@@ -60,7 +60,7 @@ h1{font-size:1.5rem;font-weight:600;margin:0;letter-spacing:.01em}
 .doa-title{font-size:1.35rem;font-weight:600;color:var(--accent2);margin:6px 0 8px;line-height:1.35}
 .doa-arti{font-size:1rem;line-height:1.7;color:var(--text);opacity:.92}
 .medal.sm{font-size:.72rem}
-.lat{font-style:italic;color:var(--muted);font-size:.93rem;direction:ltr;text-align:left;line-height:1.55;margin-top:2px}
+.lat{white-space:pre-line;font-style:italic;color:var(--muted);font-size:.93rem;direction:ltr;text-align:left;line-height:1.55;margin-top:2px}
 .ask{display:flex;align-items:center;gap:10px;margin:14px 0 4px;color:var(--accent);font-weight:500}
 .ask:before{content:"";flex:0 0 22px;height:1px;background:var(--accent)}
 
@@ -188,6 +188,17 @@ body.nolat .lat{display:none}
 <script>
 /* ---------- Data materi ---------- */
 const TOTAL = 50;
+const AYAT_N = 5;   // jawaban = 5 ayat setelah ayat soal
+const arDigits = n => String(n).replace(/\d/g, d => '٠١٢٣٤٥٦٧٨٩'[d]);
+function joinAyat(items) {
+  return {
+    type: 'ayat', count: items.length,
+    range: items.length > 1 ? `ayat ${items[0].medal}–${items[items.length - 1].medal}` : `ayat ${items[0].medal}`,
+    uth: items.map(x => `${x.uth} ﴿${arDigits(x.medal)}﴾`).join(' '),
+    norm: items.map(x => x.norm).join(' '),
+    lat: items.map(x => x.lat).filter(Boolean).join('\n')
+  };
+}
 const API = 'https://api.alquran.cloud/v1/';
 const SURAHS = { s82: { num: 82, name: 'Al-Infitar' }, s81: { num: 81, name: 'At-Takwir' }, s80: { num: 80, name: '‘Abasa' } };
 const CHIPS = [['s82', 'Al-Infitar'], ['s81', 'At-Takwir'], ['s80', '‘Abasa'], ['doa', '5 Doa']];
@@ -320,7 +331,7 @@ function buildDeck() {
   const ayat = [], doa = [];
   LISTS.filter(l => selected.has(l.group)).forEach(l => {
     if (l.group === 'doa') l.items.forEach(it => doa.push({ q: it, a: it }));   // satu soal = satu doa utuh
-    else for (let i = 0; i < l.items.length - 1; i++) ayat.push({ q: l.items[i], a: l.items[i + 1] });
+    else for (let i = 0; i < l.items.length - 1; i++) ayat.push({ q: l.items[i], a: joinAyat(l.items.slice(i + 1, i + 1 + AYAT_N)) });
   });
   shuffle(ayat);
   deck = shuffle(ayat.slice(0, Math.max(TOTAL - doa.length, 0)).concat(doa)); // semua doa terpilih pasti muncul
@@ -359,7 +370,7 @@ function nextQ() {
   if (isDoa) { $('doaTitle').textContent = p.q.title; $('doaArti').textContent = '“' + p.q.arti + '”'; }
   else $('prompt').textContent = p.q.uth;
   $('promptLat').textContent = isDoa ? '' : p.q.lat;
-  $('ask').textContent = isDoa ? 'Baca doa ini dengan lengkap' : 'Lanjutkan bagian berikutnya';
+  $('ask').textContent = isDoa ? 'Baca doa ini dengan lengkap' : `Lanjutkan ${p.a.count} ayat berikutnya (${p.a.range})`;
   $('heard').textContent = ''; $('result').classList.add('hidden');
   $('mic').textContent = 'Mulai baca';
   $('progTxt').textContent = `Soal ${qIndex} dari ${TOTAL}`;
@@ -461,7 +472,7 @@ function startListen() {
     for (let i = 0; i < e.results.length; i++) t += e.results[i][0].transcript + ' ';
     finalText = t.trim();
     $('heard').innerHTML = '<span class="ar"></span>'; $('heard').firstChild.textContent = finalText;
-    clearTimeout(silenceTimer); silenceTimer = setTimeout(() => r.stop(), cur.q.type === 'doa' ? 3500 : 2200);
+    clearTimeout(silenceTimer); silenceTimer = setTimeout(() => r.stop(), (cur.q.type === 'doa' || cur.a.count > 1) ? 3500 : 2200);
   };
   r.onerror = e => {
     if (e.error === 'not-allowed') $('heard').textContent = 'Izin mikrofon ditolak. Izinkan mikrofon di pengaturan situs Chrome.';
